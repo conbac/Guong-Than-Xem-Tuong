@@ -586,7 +586,7 @@ function buildReading(L, topic, dateStr, f, salt) {
     const pct = Math.round((confidence[t.key] || 0) * 100);
     paras.push({
       text: '• ' + FEATURE_OBS[t.key][L[t.key]] + ' (độ ổn định khung hình: ' + pct + '%).',
-      cls:'trait', focus:FEATURE_FOCUS[t.key] || 'face'
+      cls:'trait', focus: t.key === 'thirds' ? (L.thirds === 'U' ? 'thirdsU' : L.thirds === 'M' ? 'thirdsM' : 'thirdsL') : (FEATURE_FOCUS[t.key] || 'face')
     });
   });
   const noteKey = L.thirds !== 'B' ? 'thirds' : L.shape ? 'shape' : 'general';
