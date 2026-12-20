@@ -528,10 +528,40 @@ const FEATURE_FOCUS = {
   browShape:'brow', browLen:'brow', glabella:'glabella', noseW:'noseW',
   noseL:'noseL', mouthW:'mouth', lip:'mouth', smile:'mouth', jaw:'jaw'
 };
+function estimateConfidence(samples, key) {
+  if (!Array.isArray(samples) || samples.length < 8) return 0;
+  const values = samples.map(x => x[key]).filter(Number.isFinite);
+  if (values.length < 8) return 0;
+  const sorted = [...values].sort((a,b)=>a-b);
+  const med = sorted[Math.floor(sorted.length/2)];
+  const dev = sorted.map(v=>Math.abs(v-med)).sort((a,b)=>a-b);
+  const mad = dev[Math.floor(dev.length/2)];
+  const scale = Math.max(Math.abs(med), 0.08);
+  const relative = mad / scale;
+  return Math.max(0, Math.min(1, 1 - relative / 0.16));
+}
+function confidenceFor(L, samples) {
+  const map = {
+    thirds:['tU','tM','tL'], spacing:['eyeSpacing'], open:['eyeOpen'],
+    slant:['eyeSlant'], browGap:['browGap'], browShape:['browArch','browSlope'],
+    browLen:['browOver'], glabella:['glabella'], noseW:['noseW'], noseL:['noseL'],
+    mouthW:['mouthW'], lip:['lip'], smile:['lift'], jaw:['jawRatio'],
+    shape:['faceRatio','jawRatio','foreheadVsJaw']
+  };
+  const out = {};
+  for (const [label, keys] of Object.entries(map)) {
+    const scores = keys.map(k=>estimateConfidence(samples,k));
+    out[label] = scores.reduce((a,b)=>a+b,0) / scores.length;
+  }
+  return out;
+}
+
 function buildReading(L, topic, dateStr, f, salt) {
   const name = TOPIC_NAME[topic] || TOPIC_NAME.chung;
+  const confidence = confidenceFor(L, window.__gtSamples || []);
   const relevant = TRAITS.filter(t => (topic === 'chung' || topic === 'nay' || t.tags.includes(topic))
-    && FEATURE_OBS[t.key] && FEATURE_OBS[t.key][L[t.key]]);
+    && FEATURE_OBS[t.key] && FEATURE_OBS[t.key][L[t.key]]
+    && (confidence[t.key] ?? 0) >= 0.55);
   const selected = relevant.slice(0, 3);
   const paras = [{
     text: 'Gương đã quan sát được một vài tỷ lệ trên khuôn mặt ngươi. Ta sẽ nói điều camera đo được trước, rồi mới nhắc đến cách người xưa diễn giải.',
@@ -549,9 +579,13 @@ function buildReading(L, topic, dateStr, f, salt) {
     });
   }
   paras.push({ text: topic === 'nay' ? 'Về ngày hôm nay, gương mời ngươi suy ngẫm:' : 'Về ' + name + ', những nét camera ghi nhận là:', focus:'face' });
+  if (!selected.length) {
+    paras.push({ text:'Ánh sáng hoặc tư thế khiến một vài đường nét chưa đủ ổn định. Ta không muốn luận đoán vội; hãy giữ mặt thẳng, ánh sáng đều rồi thử lại.', cls:'note', focus:'face' });
+  }
   selected.forEach(t => {
+    const pct = Math.round((confidence[t.key] || 0) * 100);
     paras.push({
-      text: '• ' + FEATURE_OBS[t.key][L[t.key]],
+      text: '• ' + FEATURE_OBS[t.key][L[t.key]] + ' (độ ổn định khung hình: ' + pct + '%).',
       cls:'trait', focus:FEATURE_FOCUS[t.key] || 'face'
     });
   });
@@ -844,6 +878,7 @@ async function ask(raw) {
   mirrorEl.classList.remove('thinking', 'ripple');
 
   const med = median(buf);
+  window.__gtSamples = buf.slice(-24);
   const reading = buildReading(classify(med), det.topic, todayStr(), med, nextSalt());
   lastReading = reading;
   state = 'answered';
