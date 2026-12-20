@@ -31,12 +31,12 @@ h1{margin:0;font-size:44px;letter-spacing:2px;background:linear-gradient(180deg,
 .fine{max-width:330px;color:#8f84ad;font-size:13px;line-height:1.5;margin:6px 0 0}
 
 /* ---------- main ---------- */
-#main{gap:8px}
+#main{gap:7px}
 .top{width:100%;max-width:460px;display:flex;align-items:center;justify-content:space-between}
 .top b{color:var(--gold);letter-spacing:1px;font-size:18px}
 .icon{background:rgba(255,255,255,.07);border:1px solid rgba(240,207,122,.25);color:var(--ink);border-radius:12px;
   width:40px;height:40px;font-size:18px}
-.mirror{position:relative;width:min(72vw,330px,32vh);aspect-ratio:3/4;border-radius:50%/44%;padding:9px;flex:none;
+.mirror{position:relative;width:min(64vw,300px,30vh);aspect-ratio:3/4;border-radius:50%/44%;padding:9px;flex:none;
   background:linear-gradient(145deg,#f7e3a1,#b8862b 32%,#f3d98a 55%,#8a5f17 80%,#e9c76a);
   box-shadow:0 0 40px rgba(240,207,122,.32),0 0 120px rgba(120,80,220,.4),inset 0 0 12px rgba(0,0,0,.6)}
 .glass{position:relative;width:100%;height:100%;border-radius:50%/44%;overflow:hidden;
@@ -53,7 +53,7 @@ video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:satura
 #hint{min-height:20px;font-size:14px;color:var(--muted);text-align:center}
 
 .bubble{width:100%;max-width:460px;background:rgba(255,255,255,.06);border:1px solid rgba(240,207,122,.28);border-radius:18px;
-  padding:12px 14px;min-height:92px;max-height:30vh;overflow:auto;font-size:16.5px;line-height:1.55}
+  padding:10px 12px;min-height:64px;max-height:24vh;overflow:auto;font-size:15.5px;line-height:1.55}
 .bubble p{margin:0 0 .45em}
 .bubble .trait{color:#efe6ff}
 .bubble .close{color:var(--gold);font-style:italic}
@@ -66,7 +66,7 @@ video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:satura
 .ghost{flex:1;padding:10px;border-radius:12px;border:1px solid rgba(240,207,122,.4);background:rgba(240,207,122,.08);color:var(--gold);font-size:15px}
 #retry{display:none}
 #retry.show{display:block}
-.chips{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;width:100%;max-width:460px}
+.chips{display:flex;gap:7px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;width:100%;max-width:460px}
 .chip{padding:7px 12px;border-radius:999px;border:1px solid rgba(240,207,122,.35);background:rgba(255,255,255,.05);color:var(--ink);font-size:14.5px}
 .chip:active{background:rgba(240,207,122,.2)}
 .row{display:flex;gap:8px;width:100%;max-width:460px;margin-top:2px}
@@ -118,7 +118,8 @@ video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:satura
   <div class="bubble" id="bubble"><div id="speech"></div></div>
   <button class="ghost" id="retry" style="max-width:460px;width:100%">Thử lại</button>
   <div id="actions">
-    <button class="ghost" id="cardBtn">📜 Tạo thẻ chia sẻ</button>
+    <button class="ghost" id="replayBtn">🔊 Nghe lại</button>
+    <button class="ghost" id="cardBtn">📜 Thẻ chia sẻ</button>
     <button class="ghost" id="againBtn">🔁 Hỏi tiếp</button>
   </div>
   <div class="chips" id="chips">
@@ -176,8 +177,7 @@ const CFG = {
   mouthW: { wide: 0.40, small: 0.34 },
   lip: { full: 0.45, thin: 0.30 },
   lift: 0.025,
-  mouthOpen: 0.15
-};
+  mouthOpen: 0.15};
 
 function computeFeatures(lm, W, H) {
   const C = CFG;
@@ -417,8 +417,7 @@ const CLOSE = {
     'Bình an không phải là hết việc phải lo, mà là biết mình đủ vững để đón việc ấy. Ngươi có điều đó.',
     'Hãy dành mười phút hôm nay chỉ cho riêng mình; ngươi xứng đáng được vậy.',
     'Người có tướng như ngươi càng sống chậm lại, càng thấy phúc đến gần.',
-    'Hít một hơi dài, nhìn lại những gì đã vượt qua — ngươi mạnh hơn ngươi nghĩ.',
-    'Một cuộc gọi cho người thương hôm nay sẽ làm lòng ngươi nhẹ hơn trăm lời gương nói.'
+    'Hít một hơi dài, nhìn lại những gì đã vượt qua — ngươi mạnh hơn ngươi nghĩ.',    'Một cuộc gọi cho người thương hôm nay sẽ làm lòng ngươi nhẹ hơn trăm lời gương nói.'
   ],
   nay: [
     'Hôm nay hợp để bắt đầu điều ngươi hay trì hoãn.',
@@ -575,7 +574,7 @@ if (DEBUG) dbg.style.display = 'block';
 
 let faceMesh = null, busy = false, errCount = 0, stream = null, running = false, lastTs = 0;
 let buf = [], goodFrames = 0, state = 'boot', soundOn = false;
-let typingToken = 0, skipTyping = false, lastReading = null, snapshot = null, lastHint = '';
+let typingToken = 0, skipTyping = false, lastReading = null, snapshot = null, lastHint = '', lastSpokenText = '';
 
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
@@ -619,25 +618,52 @@ function nextSalt() {
   try { const n = (+localStorage.getItem('gt_n') || 0) + 1; localStorage.setItem('gt_n', n); return n + '.' + Date.now() % 1000; }
   catch (e) { return String(Date.now()); }
 }
-/* ---------- giọng nói của gương ---------- */
+/* ---------- giọng nói của gương: mở khóa bằng thao tác người dùng ---------- */
 function pickVoice() {
-  const vs = speechSynthesis.getVoices().filter(v => /^vi/i.test(v.lang));
-  return vs.find(v => /male|nam|\bvid\b|\bvic\b|vi-vn-x-(vid|vic|vie)/i.test(v.name + ' ' + v.voiceURI) && !/female|nữ|vif/i.test(v.name + v.voiceURI)) || vs[0];
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices();
+  const vi = vs.filter(v => /^vi(-|_)?/i.test(v.lang) || /vietnamese|tiếng việt/i.test(v.name));
+  return vi.find(v => /male|nam|\bvid\b|\bvic\b|vi-vn-x-(vid|vic)/i.test(v.name + ' ' + v.voiceURI) && !/female|nữ|vif/i.test(v.name + v.voiceURI))
+    || vi[0] || null;
 }
 function speak(text) {
-  if (!soundOn || !('speechSynthesis' in window)) return;
+  if (!soundOn || !('speechSynthesis' in window) || !text) return false;
+  lastSpokenText = text;
+  try {
+    speechSynthesis.cancel();
+    speechSynthesis.resume();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = pickVoice();
+    if (v) u.voice = v;
+    u.lang = 'vi-VN'; u.rate = 0.88; u.pitch = 0.78; u.volume = 1;
+    u.onerror = e => { console.warn('Lỗi giọng đọc:', e.error); setHint('🔈 Không phát được giọng đọc. Hãy kiểm tra âm lượng và giọng tiếng Việt của thiết bị.'); };
+    u.onend = () => { if (state !== 'error') setHint('✨ Gương đã đọc xong'); };
+    speechSynthesis.speak(u);
+    return true;
+  } catch (e) {
+    console.warn('Không thể phát giọng:', e);
+    setHint('🔈 Trình duyệt chưa sẵn sàng phát giọng nói.');
+    return false;
+  }
+}
+function enableAudioFromGesture() {
+  if (!('speechSynthesis' in window)) {
+    setHint('Thiết bị/trình duyệt không hỗ trợ đọc giọng nói.');
+    return;
+  }
+  soundOn = true;
+  $('#sound').textContent = '🔊';
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const v = pickVoice();
-  if (v) u.voice = v;
-  u.lang = 'vi-VN'; u.rate = 0.8; u.pitch = 0.35; u.volume = 1;
-  speechSynthesis.speak(u);
+  speechSynthesis.resume();
+  speak('Gương Thần đã thức tỉnh.');
 }
 $('#sound').onclick = () => {
   soundOn = !soundOn;
   $('#sound').textContent = soundOn ? '🔊' : '🔇';
   if (!soundOn && 'speechSynthesis' in window) speechSynthesis.cancel();
+  else if (soundOn && lastSpokenText) speak(lastSpokenText);
 };
+$('#replayBtn').onclick = () => { if (lastSpokenText) speak(lastSpokenText); };
 
 /* ---------- camera + model ---------- */
 async function openCamera() {
@@ -670,6 +696,7 @@ async function loadModel() {
 
 async function start() {
   showScreen('main');
+  enableAudioFromGesture();
   retryBtn.classList.remove('show');
   state = 'boot';
   say('Gương đang thức tỉnh…');
@@ -758,7 +785,6 @@ async function ask(raw) {
   qIn.value = ''; qIn.blur();
   actions.classList.remove('show');
   const det = detectTopic(q);
-
   if (det.flag === 'crisis') {
     state = 'answered';
     const m = 'Ta thấy trong lời ngươi có một nỗi nặng lòng. Chuyện này quan trọng hơn mọi lời xem tướng. Hãy nói ngay với một người ngươi tin — bạn bè hay người thân. Nếu ngươi thấy mình đang không an toàn, hãy gọi 115 hoặc đến cơ sở y tế gần nhất. Ngươi không phải một mình.';
