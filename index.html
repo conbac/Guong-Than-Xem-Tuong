@@ -475,8 +475,7 @@ function shuffle(arr, rnd) {
   return a;
 }
 
-/* Cùng một bộ nhãn khuôn mặt + cùng chủ đề (+ cùng ngày với "hôm nay") => luôn ra cùng một lời.
-   f (số đo thật, tuỳ chọn) chỉ dùng để in dòng "gương đo được", không ảnh hưởng việc chọn lời. */
+/* Lời đọc mới được tạo trực tiếp từ các nhãn hình thái camera đo được; không chọn ngẫu nhiên đặc điểm. */
 const LESSONS = [
   'Bài học nhỏ: người giàu lòng biết ơn thường thấy mình đủ đầy hơn. Tối nay hãy kể ra ba điều tốt của ngày hôm nay.',
   'Bài học nhỏ: một lời xin lỗi đúng lúc nhẹ hơn nghìn lời giải thích. Đừng để đến mai.',
@@ -493,45 +492,85 @@ const LESSONS = [
   'Bài học nhỏ: điều ngươi lặp lại mỗi ngày mới là điều làm nên con người ngươi.',
   'Bài học nhỏ: đừng đợi sẵn sàng hoàn hảo, hãy sẵn sàng bắt đầu rồi sửa dần.'
 ];
+const SHAPE_OBS = {
+  moc: 'Tỷ lệ chiều cao/rộng được xếp gần nhóm mặt dài trong bộ phân loại hình học của ứng dụng.',
+  kim: 'Đường hàm và tỷ lệ mặt được xếp gần nhóm mặt vuông trong bộ phân loại hình học của ứng dụng.',
+  tho: 'Tỷ lệ mặt và độ rộng hàm được xếp gần nhóm mặt rộng, tương đối ngắn trong bộ phân loại hình học.',
+  thuy: 'Tỷ lệ chiều cao/rộng được xếp gần nhóm mặt tròn trong bộ phân loại hình học.',
+  hoa: 'Tỷ lệ trán so với hàm và độ rộng hàm tạo nhóm hình học mà ứng dụng gọi là Hỏa.',
+  heart: 'Tỷ lệ vùng trán so với hàm gợi dạng mặt trán rộng, cằm/hàm thon.',
+  mix: 'Các tỷ lệ hiện đo chưa nghiêng rõ về một nhóm hình học đơn lẻ.'
+};
+const FEATURE_OBS = {
+  thirds: { U:'Tỷ lệ vùng trán (thượng đình) lớn hơn hai vùng còn lại.', M:'Tỷ lệ vùng giữa mặt (trung đình) lớn hơn hai vùng còn lại.', L:'Tỷ lệ vùng mũi–cằm (hạ đình) lớn hơn hai vùng còn lại.', B:'Ba vùng trán, giữa mặt và mũi–cằm có tỷ lệ tương đối cân bằng.' },
+  spacing: { wide:'Khoảng cách hai mắt lớn hơn chiều rộng trung bình một mắt.', close:'Khoảng cách hai mắt nhỏ hơn chiều rộng trung bình một mắt.', mid:'Khoảng cách hai mắt xấp xỉ chiều rộng trung bình một mắt.' },
+  open: { big:'Độ mở mí mắt đo được tương đối lớn so với chiều rộng mắt.', narrow:'Độ mở mí mắt đo được tương đối nhỏ so với chiều rộng mắt.', mid:'Độ mở mí mắt nằm trong khoảng trung gian theo ngưỡng thử nghiệm.' },
+  slant: { up:'Đường nối khóe mắt có độ chếch lên nhẹ ở phía đuôi.', down:'Đường nối khóe mắt có độ chếch xuống nhẹ ở phía đuôi.', flat:'Đường nối khóe mắt tương đối ngang.' },
+  browGap: { high:'Khoảng cách mày–mắt đo được tương đối thoáng.', close:'Khoảng cách mày–mắt đo được tương đối gần.', mid:'Khoảng cách mày–mắt ở khoảng trung gian.' },
+  browShape: { arch:'Đường lông mày có độ cong rõ hơn ngưỡng phân loại.', rise:'Đường lông mày có xu hướng chếch lên.', down:'Đường lông mày có xu hướng xuôi xuống.', flat:'Đường lông mày tương đối ngang hoặc cong nhẹ.' },
+  browLen: { long:'Đuôi lông mày vượt qua mốc đuôi mắt theo phép đo hiện tại.', short:'Đuôi lông mày không vượt mốc đuôi mắt theo phép đo hiện tại.', mid:'Chiều dài lông mày nằm gần mốc đuôi mắt.' },
+  glabella: { wide:'Khoảng cách vùng giữa hai đầu mày tương đối rộng.', narrow:'Khoảng cách vùng giữa hai đầu mày tương đối hẹp.', mid:'Khoảng cách vùng giữa hai đầu mày ở khoảng trung gian.' },
+  noseW: { wide:'Chiều rộng cánh mũi tương đối lớn so với bề ngang khuôn mặt.', slim:'Chiều rộng cánh mũi tương đối nhỏ so với bề ngang khuôn mặt.', mid:'Chiều rộng cánh mũi ở khoảng trung gian.' },
+  noseL: { long:'Chiều dài sống mũi đo được tương đối lớn so với chiều cao mặt.', short:'Chiều dài sống mũi đo được tương đối nhỏ so với chiều cao mặt.', mid:'Chiều dài sống mũi ở khoảng trung gian.' },
+  mouthW: { wide:'Chiều rộng miệng tương đối lớn so với bề ngang khuôn mặt.', small:'Chiều rộng miệng tương đối nhỏ so với bề ngang khuôn mặt.', mid:'Chiều rộng miệng ở khoảng trung gian.' },
+  lip: { full:'Độ dày môi đo được tương đối đầy theo tỷ lệ landmark.', thin:'Độ dày môi đo được tương đối mảnh theo tỷ lệ landmark.', mid:'Độ dày môi ở khoảng trung gian.' },
+  smile: { lift:'Khóe môi đang hơi nâng tại thời điểm camera ghi nhận.', flat:'Khóe môi đang tương đối ngang tại thời điểm camera ghi nhận.' },
+  jaw: { square:'Đường hàm có tỷ lệ tương đối rộng và vuông.', taper:'Đường hàm thuôn về phía cằm.', soft:'Đường hàm có đường nét trung gian, không quá vuông hoặc quá thuôn.' }
+};
+const CULTURAL_NOTE = {
+  shape:'Trong một số cách diễn giải Ngũ hình dân gian, nhóm hình này được dùng như biểu tượng để suy ngẫm về sự cân bằng và cách sống; đây không phải phép đo tính cách.',
+  thirds:'Trong nhân tướng học cổ truyền, Tam đình là cách chia bố cục khuôn mặt để luận biểu tượng tiền–trung–hậu vận. Ứng dụng chỉ đo tỷ lệ hình học, không thể xác định vận mệnh.',
+  spacing:'Một số sách tướng cổ gắn tỷ lệ Ngũ nhãn với ý niệm hài hòa khuôn mặt. Đây là quy ước văn hóa, không phải chuẩn khoa học về con người.',
+  general:'Các tên gọi cung vị và ngũ quan là hệ thống biểu tượng trong văn hóa nhân tướng học; chúng không chứng minh tính cách, tình cảm hay tài vận.'
+};
+const FEATURE_FOCUS = {
+  thirds:'thirds', spacing:'spacing', open:'eyes', slant:'eyeTail', browGap:'browGap',
+  browShape:'brow', browLen:'brow', glabella:'glabella', noseW:'noseW',
+  noseL:'noseL', mouthW:'mouth', lip:'mouth', smile:'mouth', jaw:'jaw'
+};
 function buildReading(L, topic, dateStr, f, salt) {
-  const sig = Object.keys(L).sort().map(k => k + ':' + L[k]).join('|');
-  const rnd = mulberry32(hash(sig + '#' + topic + (topic === 'nay' ? '#' + dateStr : '#' + (salt || ''))));
-  const pick = a => a[Math.floor(rnd() * a.length)];
   const name = TOPIC_NAME[topic] || TOPIC_NAME.chung;
-  const any = topic === 'chung' || topic === 'nay';
-
-  const combos = COMBOS.filter(c => c.when(L) && (any || c.tags.includes(topic)));
-  const combo = combos.length ? pick(combos) : null;
-
-  const pool = any ? TRAITS : TRAITS.filter(t => t.tags.includes(topic));
-  const need = combo ? 2 : 3;
-  let chosen = shuffle(pool, rnd).slice(0, need);
-  if (chosen.length < need) {
-    const rest = shuffle(TRAITS.filter(t => !chosen.includes(t)), rnd);
-    chosen = chosen.concat(rest.slice(0, need - chosen.length));
-  }
-  const picks = chosen.map(t => ({ text: t.lines[L[t.key]], focus: focusOf(t.key, L[t.key]) })).filter(x => x.text);
-  if (combo) picks.unshift({ text: combo.text, focus: combo.focus });
-  const lines = picks.map(x => x.text);
-  const closing = pick(CLOSE[topic] || CLOSE.chung);
-
-  const paras = [{ text: pick(INTROS) + ' ' + (OPEN[L.shape] || OPEN.mix), focus: 'face' }];
+  const relevant = TRAITS.filter(t => (topic === 'chung' || topic === 'nay' || t.tags.includes(topic))
+    && FEATURE_OBS[t.key] && FEATURE_OBS[t.key][L[t.key]]);
+  const selected = relevant.slice(0, 3);
+  const paras = [{
+    text: 'Gương đã quan sát được một vài tỷ lệ trên khuôn mặt ngươi. Ta sẽ nói điều camera đo được trước, rồi mới nhắc đến cách người xưa diễn giải.',
+    focus: 'face'
+  }];
+  const shapeText = SHAPE_OBS[L.shape] || SHAPE_OBS.mix;
+  paras.push({ text: shapeText, cls:'trait', focus:'face' });
   if (f && Number.isFinite(f.tU) && Number.isFinite(f.eyeSpacing)) {
     const pc = v => Math.round(v * 100);
     paras.push({
-      text: '📏 Gương đo được: tam đình (trán : mũi : cằm) ≈ ' + pc(f.tU) + ' : ' + pc(f.tM) + ' : ' + pc(f.tL) +
-        '; khoảng cách hai mắt ≈ ' + f.eyeSpacing.toFixed(1).replace('.', ',') + ' chiều dài một mắt (chuẩn xưa là 1).',
-      cls: 'measure', focus: 'face'
+      text: 'Số đo tham khảo: thượng đình ' + pc(f.tU) + '%, trung đình ' + pc(f.tM) +
+        '%, hạ đình ' + pc(f.tL) + '%; khoảng cách hai mắt bằng ' +
+        f.eyeSpacing.toFixed(2).replace('.', ',') + ' lần chiều rộng một mắt.',
+      cls:'measure', focus:'face'
     });
   }
-  paras.push({ text: topic === 'nay' ? 'Gương soi cho ngày hôm nay của ngươi:' : 'Về ' + name + ', gương thấy:', focus: 'face' });
-  picks.forEach(x => paras.push({ text: '• ' + x.text, cls: 'trait', focus: x.focus }));
-  paras.push({ text: '🪞 ' + closing, cls: 'close', focus: 'face' });
-  paras.push({ text: '✨ ' + pick(LESSONS), cls: 'close', focus: 'face' });
-  paras.push({ text: topic === 'tai' ? NOTE_TAI : NOTE_ALL, cls: 'note' });
-
-  const full = (lines[0] || '') + ' ' + closing;
-  return { paras, topic, name, closing, cardText: full.length > 330 ? closing : full };
+  paras.push({ text: topic === 'nay' ? 'Về ngày hôm nay, gương mời ngươi suy ngẫm:' : 'Về ' + name + ', những nét camera ghi nhận là:', focus:'face' });
+  selected.forEach(t => {
+    paras.push({
+      text: '• ' + FEATURE_OBS[t.key][L[t.key]],
+      cls:'trait', focus:FEATURE_FOCUS[t.key] || 'face'
+    });
+  });
+  const noteKey = L.thirds !== 'B' ? 'thirds' : L.shape ? 'shape' : 'general';
+  paras.push({ text: CULTURAL_NOTE[noteKey] || CULTURAL_NOTE.general, cls:'note', focus:'face' });
+  const advice = topic === 'tai'
+    ? 'Nếu đang cân nhắc tiền bạc, hãy dựa vào ngân sách, thông tin kiểm chứng và mức rủi ro thực tế; đừng quyết định theo lời xem tướng.'
+    : topic === 'tinh'
+    ? 'Một mối quan hệ tốt được nuôi dưỡng bằng sự tôn trọng, giao tiếp và hành động của cả hai người.'
+    : topic === 'nghiep'
+    ? 'Bước tiến nghề nghiệp đến từ kỹ năng, sự chuẩn bị và cơ hội thực tế; hãy chọn một việc nhỏ có thể bắt đầu hôm nay.'
+    : topic === 'binh'
+    ? 'Hãy dành một khoảng nghỉ cho bản thân và tìm người đáng tin để trò chuyện khi cần.'
+    : 'Hãy dùng lời gương như một câu hỏi tích cực để tự suy ngẫm, không phải lời tiên đoán.';
+  paras.push({ text:'🪞 ' + advice, cls:'close', focus:'face' });
+  paras.push({ text:'✨ Tổng kết: camera chỉ ghi nhận hình dáng và tỷ lệ bề mặt trong điều kiện hiện tại. Giá trị của ngươi không được quyết định bởi những đường nét ấy.', cls:'close', focus:'face' });
+  paras.push({ text:NOTE_ALL, cls:'note' });
+  const cardText = selected.map(t => FEATURE_OBS[t.key][L[t.key]]).join(' ');
+  return { paras, topic, name, closing:advice, cardText:cardText.slice(0,330) };
 }
 
 /* ---------- hiểu câu hỏi ---------- */
